@@ -1,3 +1,4 @@
+/* M21-BOTH-TEAM-SCORERS-1 */
 (() => {
 'use strict';
 const id=document.body.dataset.gameId, $=x=>document.getElementById(x);
@@ -14,6 +15,6 @@ async function refresh(){if(busy)return;try{const [s,c]=await Promise.all([api(`
 async function mutate(fn){if(busy)return;busy=true;render();try{await fn();$('notice').textContent='Updated successfully';}catch(e){$('notice').textContent=`Action failed: ${e.message}`;}finally{busy=false;await refresh();render();}}
 for(const b of document.querySelectorAll('[data-clock]'))b.addEventListener('click',()=>mutate(async()=>{if(!clock)throw Error('Initialize clock first');await api(`${base}/${b.dataset.clock}`,'POST',{expected_version:clock.version})}));
 $('next-half').addEventListener('click',()=>{if(!confirm('Reset the clock and advance to second half?'))return;mutate(()=>api(`${base}/next-period`,'POST',{expected_version:clock.version}))});
-for(const b of document.querySelectorAll('[data-goal]'))b.addEventListener('click',()=>mutate(async()=>{const team=b.dataset.goal==='home'?snapshot.game.home_team_id:snapshot.game.away_team_id;if(!team)throw Error('Missing team');await api('/api/scoring-events','POST',{game_id:id,team_id:team,player_id:(document.getElementById(`${b.dataset.goal}-scorer`)?.disabled?null:(document.getElementById(`${b.dataset.goal}-scorer`)?.value||null)),event_type:'goal',request_id:crypto.randomUUID()})}));
+for(const b of document.querySelectorAll('[data-goal]'))b.addEventListener('click',()=>mutate(async()=>{const team=b.dataset.goal==='home'?snapshot.game.home_team_id:snapshot.game.away_team_id;if(!team)throw Error('Missing team');await api('/api/scoring-events','POST',{game_id:id,team_id:team,player_id:(document.getElementById(`${b.dataset.goal}-scorer`)?.disabled?null:(document.getElementById(`${b.dataset.goal}-scorer`)?.value||null)),event_type:'goal',request_id:crypto.randomUUID()});const scorer=document.getElementById(`${b.dataset.goal}-scorer`);if(scorer)scorer.value='';}));
 setInterval(render,250);setInterval(refresh,4000);refresh();
 })();
