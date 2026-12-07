@@ -21,6 +21,7 @@ from app.api.entitlements import router as entitlements_router
 from app.api.game_clock import router as game_clock_router
 from app.api.futsal_clock import router as futsal_clock_router
 from app.api.bowling import router as bowling_router
+from app.web.bowling_b02 import router as bowling_b02_router
 from app.api.futsal_rules import router as futsal_rules_router
 from app.api.game_lifecycle import router as game_lifecycle_router
 from app.api.game_sponsors import router as game_sponsors_router
@@ -176,6 +177,7 @@ app.include_router(game_halftime_slideshow_router)
 app.include_router(game_clock_router)
 app.include_router(futsal_clock_router)
 app.include_router(bowling_router)
+app.include_router(bowling_b02_router)
 app.include_router(futsal_rules_router)
 app.include_router(scoring_events_router)
 app.include_router(games_router)

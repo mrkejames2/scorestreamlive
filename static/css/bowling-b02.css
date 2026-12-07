@@ -1,0 +1,99 @@
+*{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#eef2f5;color:#172334;margin:0}main{max-width:1000px;margin:auto;padding:16px}section{background:white;border:1px solid #ccd4dc;border-radius:12px;padding:16px;margin:16px 0}button,input,select{font:inherit;padding:10px;margin:4px;border:1px solid #aab6c2;border-radius:6px;max-width:100%}button{background:#164a8a;color:white;cursor:pointer}button:disabled{opacity:.45;cursor:default}form{display:flex;flex-wrap:wrap;align-items:center}#status{color:#8b231c;min-height:1.5em}.frames{display:grid;grid-template-columns:repeat(10,minmax(55px,1fr));overflow:auto}.frame{border:1px solid #aab6c2;padding:5px;text-align:center}.frame strong{display:block}.current{background:#d9f4e2}.card{border:1px solid #ccd4dc;padding:12px;margin:10px 0;border-radius:8px}.keys{display:grid;grid-template-columns:repeat(6,1fr)}@media(max-width:480px){.keys{grid-template-columns:repeat(4,1fr)}}
+
+/* B02-HF1: Team branding */
+.branding-editor {
+    width: 100%;
+    padding: 16px;
+    margin: 8px 0;
+    border: 1px solid #ccd4dc;
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+.branding-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-weight: 600;
+    margin-bottom: 12px;
+}
+
+.branding-colors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+}
+
+.color-control {
+    display: flex;
+    align-items: center;
+}
+
+#teamform input[type="color"] {
+    width: 64px;
+    height: 44px;
+    padding: 3px;
+    cursor: pointer;
+    background: white;
+}
+
+#primary_hex, #secondary_hex {
+    width: 110px;
+    font-family: monospace;
+}
+
+#branding-preview {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px;
+    border: 5px solid #14532d;
+    border-radius: 10px;
+    background: #18375e;
+    color: white;
+    min-height: 100px;
+}
+
+#branding-preview strong {
+    font-size: 24px;
+}
+
+#branding-logo {
+    width: 80px;
+    height: 80px;
+    object-fit: contain;
+}
+
+#branding-logo[hidden] {
+    display: none;
+}
+
+#branding-logo-status {
+    display: block;
+    margin: 8px 0;
+}
+
+/* B02-HF2: Logo upload */
+
+.logo-upload-panel {
+    padding: 12px;
+    margin-top: 12px;
+    border: 1px dashed #aab6c2;
+    border-radius: 8px;
+    background: white;
+}
+
+.logo-upload-panel small {
+    display: block;
+    margin: 5px 0;
+    color: #475569;
+}
+
+#bowling-logo-file {
+    width: 100%;
+    margin: 4px 0;
+}
+
+#upload-bowling-logo {
+    margin-left: 0;
+}

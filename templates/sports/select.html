@@ -4,4 +4,4 @@
 <body><main><p><strong>SCORESTREAMLIVE</strong></p><h1>Switch Sport</h1><p class="note">Your selection is saved to your account and used at your next login.</p><div class="grid">
 <section class="card"><h2>⚽ Soccer</h2><p>Existing soccer games, rosters, scoreboard and sponsors.</p><form method="post" action="/sports/switch"><input type="hidden" name="sport" value="soccer"><button type="submit">Open Soccer{% if current_sport == 'soccer' %} · Current{% endif %}</button></form></section>
 <section class="card"><h2>⚽ Futsal</h2><p>Futsal workspace. Game creation and countdown controls follow in M21-B/C.</p><form method="post" action="/sports/switch"><input type="hidden" name="sport" value="futsal"><button type="submit">Open Futsal{% if current_sport == 'futsal' %} · Current{% endif %}</button></form></section>
-</div></main></body></html>
+<section class="card"><h2>Bowling</h2><p>Teams, rosters and Baker scoring.</p><form action="/bowling/games" method="get"><button>Open Bowling</button></form></section></div></main></body></html>
