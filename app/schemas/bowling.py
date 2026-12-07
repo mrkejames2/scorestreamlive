@@ -8,7 +8,9 @@ class Change(BaseModel):
     game: Literal['baker1','baker2','peterson1','peterson2']
     slot: int=Field(ge=0,le=4)
     side: Literal['home','away']='home'
-    action: Literal['roll','undo','correct','opponent','lineup']
+    action: Literal['roll','undo','correct','opponent','lineup','frame']
     pins: StrictInt|None=None
     index: int|None=None
+    frame: int|None=Field(default=None,ge=1,le=10)
+    balls: list[StrictInt]|None=Field(default=None,max_length=3)
     name: str|None=Field(default=None,max_length=100)

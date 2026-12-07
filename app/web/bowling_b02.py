@@ -38,7 +38,7 @@ class Match(BaseModel):
     visitor_labels:Literal['numeric','alpha']='numeric'
 class Assignment(BaseModel):
     expected_version:int
-    game:Literal['baker1','baker2']
+    game:Literal['baker1','baker2','peterson1','peterson2']
     slot:int=Field(ge=0,le=4)
     player_id:uuid.UUID
 async def team_row(db,cid,tid,lock=False):
@@ -79,7 +79,7 @@ async def setup(data:Match,request:Request,user=Depends(require_current_user),db
     await query(db,'UPDATE bowling_matches SET team_id=:tid,visitor_labels=:labels WHERE id=:id',tid=data.team_id,labels=data.visitor_labels,id=mid)
     for p in (await query(db,'SELECT * FROM bowling_players WHERE team_id=:tid AND active',tid=data.team_id)).mappings().all():
         pid=uuid.uuid4(); await query(db,'INSERT INTO bowling_match_players VALUES (:id,:mid,:name)',id=pid,mid=mid,name=p['name'])
-        if p['default_slot'] is not None: await query(db,"INSERT INTO bowling_assignments SELECT id,:slot,1,:pid FROM bowling_games WHERE match_id=:mid AND kind LIKE 'baker%'",slot=p['default_slot'],pid=pid,mid=mid)
+        if p['default_slot'] is not None: await query(db,"INSERT INTO bowling_assignments SELECT id,:slot,1,:pid FROM bowling_games WHERE match_id=:mid ",slot=p['default_slot'],pid=pid,mid=mid)
     await db.commit(); return {'id':mid}
 @router.get('/api/bowling/setup/{mid}')
 async def details(mid:uuid.UUID,user=Depends(require_current_user),db=Depends(get_session)):
@@ -88,23 +88,56 @@ async def details(mid:uuid.UUID,user=Depends(require_current_user),db=Depends(ge
     players=(await query(db,'SELECT id,name FROM bowling_match_players WHERE match_id=:id ORDER BY name',id=mid)).mappings().all()
     assignments=(await query(db,'SELECT g.kind,a.slot,a.effective_frame,a.player_id FROM bowling_assignments a JOIN bowling_games g ON g.id=a.game_id WHERE g.match_id=:id ORDER BY a.effective_frame',id=mid)).mappings().all()
     from app.web.bowling_b03 import broadcast
-    return dict(view(row),broadcast=await broadcast(db,mid),visitor_labels=labels,players=[dict(p) for p in players],assignments=[dict(a) for a in assignments])
+    featured=(await query(db,'SELECT featured_slot FROM bowling_match_state WHERE match_id=:id',id=mid)).scalar_one()
+    return dict(view(row),featured_slot=featured,broadcast=await broadcast(db,mid),visitor_labels=labels,players=[dict(p) for p in players],assignments=[dict(a) for a in assignments])
 @router.post('/api/bowling/setup/{mid}/assignment')
 async def assign(mid:uuid.UUID,data:Assignment,request:Request,user=Depends(require_current_user),db=Depends(get_session)):
     require_same_origin_mutation(request); row=await load(db,user,mid,True)
     if row.version!=data.expected_version: raise HTTPException(409,'Refresh and retry')
     if not (await query(db,'SELECT id FROM bowling_match_players WHERE id=:id AND match_id=:mid',id=data.player_id,mid=mid)).first(): raise HTTPException(404,'Player not in match')
     from app.services.bowling_scoring_service import score
-    s=score(row.state['games'][data.game]['rolls']['home'][0]); frame=s['current_frame']
+    baker=data.game.startswith('baker')
+    cards=row.state['games'][data.game]['rolls']['home']
+    s=score(cards[0 if baker else data.slot]); frame=s['current_frame']
     if frame is None: raise HTTPException(422,'Game complete')
-    if s['frames'][-1]['balls']: frame+=1
+    if baker:
+        if s['frames'][-1]['balls']: frame+=1
+    else:
+        from app.services.bowling_peterson import assignment_frame
+        try: frame=assignment_frame(s)
+        except ValueError as exc: raise HTTPException(422,str(exc)) from exc
     if frame>10: raise HTTPException(422,'No remaining frames')
     gid=(await query(db,'SELECT id FROM bowling_games WHERE match_id=:mid AND kind=:kind',mid=mid,kind=data.game)).scalar_one()
     existing=(await query(db,'SELECT DISTINCT ON (slot) slot,player_id FROM bowling_assignments WHERE game_id=:id AND effective_frame<=:frame ORDER BY slot,effective_frame DESC',id=gid,frame=frame)).mappings().all()
+    if not baker:
+        # Compare each other position at its own current frame, not this slot's frame.
+        all_rows=(await query(db,'SELECT slot,effective_frame,player_id FROM bowling_assignments WHERE game_id=:id ORDER BY effective_frame DESC',id=gid)).mappings().all()
+        existing=[]
+        for slot,rolls in enumerate(cards):
+            other=score(rolls)
+            if other['complete']: continue
+            a=next((a for a in all_rows if a['slot']==slot and a['effective_frame']<=other['current_frame']),None)
+            if a: existing.append(a)
     if any(a['slot']!=data.slot and a['player_id']==data.player_id for a in existing): raise HTTPException(422,'Player already in lineup')
     await query(db,'INSERT INTO bowling_assignments VALUES (:id,:slot,:frame,:pid) ON CONFLICT(game_id,slot,effective_frame) DO UPDATE SET player_id=excluded.player_id',id=gid,slot=data.slot,frame=frame,pid=data.player_id)
     await query(db,'UPDATE bowling_matches SET version=version+1 WHERE id=:id',id=mid); await db.commit(); return {'ok':True}
 
+
+class Featured(BaseModel):
+    expected_version:int=Field(ge=1)
+    slot:int=Field(ge=0,le=4)
+
+@router.patch('/api/bowling/setup/{mid}/featured')
+async def featured(mid:uuid.UUID,data:Featured,request:Request,user=Depends(require_current_user),db=Depends(get_session)):
+    require_same_origin_mutation(request)
+    row=await load(db,user,mid,True)
+    if row.version!=data.expected_version: raise HTTPException(409,'Refresh and retry')
+    await query(db,'UPDATE bowling_match_state SET featured_slot=:slot WHERE match_id=:id',slot=data.slot,id=mid)
+    await query(db,'UPDATE bowling_matches SET version=version+1 WHERE id=:id',id=mid)
+    await db.commit()
+    from app.services.bowling_broadcast import notify
+    await notify(mid)
+    return {'ok':True}
 
 # B02-HF2: Bowling team logo upload
 

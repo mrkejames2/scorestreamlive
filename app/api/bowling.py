@@ -47,16 +47,29 @@ async def change(mid:uuid.UUID,data:Change,request:Request,user=Depends(require_
             if not data.name or not data.name.strip(): raise ValueError('Name required')
             game['lineup'][data.slot]=data.name.strip()
         elif data.action=='opponent':
-            if baker or data.pins is None or not 0<=data.pins<=300: raise ValueError('Peterson final score must be 0–300')
+            if baker or (data.pins is not None and not 0<=data.pins<=300): raise ValueError('Peterson final score must be 0–300')
             game['opponent'][data.slot]=data.pins
         else:
             rolls=game['rolls'][data.side][data.slot]
-            if data.action=='roll': rolls.append(data.pins)
+            if not baker and data.action in ('undo','correct'):
+                # Reject edits that move already attributed rolls across a substitution boundary.
+                before=score(rolls)
+                from app.services.bowling_match_service import query
+                boundaries=(await query(db,"SELECT a.effective_frame FROM bowling_assignments a JOIN bowling_games g ON g.id=a.game_id WHERE g.match_id=:mid AND g.kind=:kind AND a.slot=:slot AND a.effective_frame>1",mid=mid,kind=data.game,slot=data.slot)).scalars().all()
+            if data.action=='frame':
+                from app.services.bowling_rotation import replace_frame
+                if data.frame is None or data.balls is None: raise ValueError('Frame and balls required')
+                rolls[:]=replace_frame(rolls,data.frame,data.balls)
+            elif data.action=='roll': rolls.append(data.pins)
             elif data.action=='undo': rolls.pop()
             elif data.action=='correct':
                 if data.index is None or not 0<=data.index<len(rolls): raise ValueError('Invalid roll index')
                 rolls[data.index]=data.pins
-            score(rolls)
+            after=score(rolls)
+            if not baker and data.action in ('undo','correct'):
+                for boundary in boundaries:
+                    def offset(card): return sum(len(f['balls']) for f in card['frames'] if f['frame']<boundary)
+                    if offset(before)!=offset(after): raise ValueError('Correction crosses a substitution boundary')
     except (ValueError,IndexError) as exc: raise HTTPException(422,str(exc)) from exc
     await save_game(db,mid,data.game,game)
     await db.commit()
