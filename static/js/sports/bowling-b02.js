@@ -56,7 +56,7 @@ $('status').textContent='Team branding saved successfully';
 })};
 $('playerform').onsubmit=e=>{e.preventDefault();run(async()=>{const d=Object.fromEntries(new FormData(e.target));d.active=e.target.elements.active.checked;d.default_slot=d.default_slot===''?null:Number(d.default_slot);await api('teams/'+$('teams').value+'/players'+(editPlayer?'/'+editPlayer:''),editPlayer?'PUT':'POST',d);editPlayer=null;e.target.reset();await dashboard()})};
 $('matchform').onsubmit=e=>{e.preventDefault();run(async()=>{const d=Object.fromEntries(new FormData(e.target));d.team_id=$('teams').value;mid=(await api('setup','POST',d)).id;await dashboard();await load()})};$('resume').onclick=()=>run(async()=>{mid=$('matches').value;if(mid)await load()});$('refresh').onclick=()=>run(load);$('game').onchange=()=>{if(state)render()};
-async function load(){state=await api('setup/'+mid);$('control').hidden=false;render()}
+async function load(){state=await api('setup/'+mid);$('control').hidden=false;render();renderBroadcast()}
 async function change(side,action,extra={}){await api('matches/'+mid,'PATCH',{expected_version:state.version,game:$('game').value,slot:0,side,action,...extra});await load()}
 function assigned(game,slot,frame){return state.assignments.filter(a=>a.kind===game&&a.slot===slot&&a.effective_frame<=frame).sort((a,b)=>b.effective_frame-a.effective_frame)[0]?.player_id}
 function name(id){return state.players.find(p=>p.id===id)?.name||'Unassigned'}
@@ -247,4 +247,12 @@ $('remove-logo').onclick=()=>run(async()=>{
 });
 
 
+function renderBroadcast(){
+ const b=state.broadcast; $('broadcast-status').textContent=b.broadcast_mode==='baker_live'?'Visible: '+b.active_game:'Hidden';
+ $('broadcast-link').href='/bowling/overlay/'+mid;
+}
+async function setBroadcast(mode){await api('broadcast/'+mid,'PATCH',{expected_version:state.version,active_game:$('game').value,broadcast_mode:mode});await load()}
+$('broadcast-show').onclick=()=>run(()=>setBroadcast('baker_live'));
+$('broadcast-hide').onclick=()=>run(()=>setBroadcast('hidden'));
+$('broadcast-copy').onclick=()=>run(async()=>{const url=$('broadcast-link').href;if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(url);$('status').textContent='Browser source URL copied'}else{window.prompt('Copy browser source URL',url)}});
 run(dashboard);

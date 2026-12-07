@@ -343,6 +343,9 @@ async def _subscribe_game(sid: str, data: dict) -> dict:
                 )
                 return {"status": "error", "reason": "subscription denied"}
 
+    if session.get("bowling_room"):
+        await sio.leave_room(sid, session["bowling_room"])
+        session["bowling_room"] = None
     room = game_room(game_id, audience)  # type: ignore[arg-type]
 
     # One Socket.IO connection represents one visible Game. Repeated subscribe

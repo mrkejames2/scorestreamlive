@@ -87,7 +87,8 @@ async def details(mid:uuid.UUID,user=Depends(require_current_user),db=Depends(ge
     labels=(await query(db,'SELECT visitor_labels FROM bowling_matches WHERE id=:id',id=mid)).scalar_one()
     players=(await query(db,'SELECT id,name FROM bowling_match_players WHERE match_id=:id ORDER BY name',id=mid)).mappings().all()
     assignments=(await query(db,'SELECT g.kind,a.slot,a.effective_frame,a.player_id FROM bowling_assignments a JOIN bowling_games g ON g.id=a.game_id WHERE g.match_id=:id ORDER BY a.effective_frame',id=mid)).mappings().all()
-    return dict(view(row),visitor_labels=labels,players=[dict(p) for p in players],assignments=[dict(a) for a in assignments])
+    from app.web.bowling_b03 import broadcast
+    return dict(view(row),broadcast=await broadcast(db,mid),visitor_labels=labels,players=[dict(p) for p in players],assignments=[dict(a) for a in assignments])
 @router.post('/api/bowling/setup/{mid}/assignment')
 async def assign(mid:uuid.UUID,data:Assignment,request:Request,user=Depends(require_current_user),db=Depends(get_session)):
     require_same_origin_mutation(request); row=await load(db,user,mid,True)

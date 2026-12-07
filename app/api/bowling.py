@@ -59,4 +59,7 @@ async def change(mid:uuid.UUID,data:Change,request:Request,user=Depends(require_
             score(rolls)
     except (ValueError,IndexError) as exc: raise HTTPException(422,str(exc)) from exc
     await save_game(db,mid,data.game,game)
-    await db.commit(); return view(await load(db,user,mid))
+    await db.commit()
+    from app.services.bowling_broadcast import notify
+    await notify(mid)
+    return view(await load(db,user,mid))
