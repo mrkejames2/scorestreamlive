@@ -120,19 +120,22 @@ async def assign(mid:uuid.UUID,data:Assignment,request:Request,user=Depends(requ
             if a: existing.append(a)
     if any(a['slot']!=data.slot and a['player_id']==data.player_id for a in existing): raise HTTPException(422,'Player already in lineup')
     await query(db,'INSERT INTO bowling_assignments VALUES (:id,:slot,:frame,:pid) ON CONFLICT(game_id,slot,effective_frame) DO UPDATE SET player_id=excluded.player_id',id=gid,slot=data.slot,frame=frame,pid=data.player_id)
-    await query(db,'UPDATE bowling_matches SET version=version+1 WHERE id=:id',id=mid); await db.commit(); return {'ok':True}
+    await query(db,'UPDATE bowling_matches SET version=version+1 WHERE id=:id',id=mid); await db.commit()
+    from app.services.bowling_broadcast import notify
+    await notify(mid)
+    return {'ok':True}
 
 
 class Featured(BaseModel):
     expected_version:int=Field(ge=1)
-    slot:int=Field(ge=0,le=4)
+    slot:int|None=Field(default=None,ge=0,le=4)
 
 @router.patch('/api/bowling/setup/{mid}/featured')
 async def featured(mid:uuid.UUID,data:Featured,request:Request,user=Depends(require_current_user),db=Depends(get_session)):
     require_same_origin_mutation(request)
     row=await load(db,user,mid,True)
     if row.version!=data.expected_version: raise HTTPException(409,'Refresh and retry')
-    await query(db,'UPDATE bowling_match_state SET featured_slot=:slot WHERE match_id=:id',slot=data.slot,id=mid)
+    await query(db,'UPDATE bowling_match_state SET featured_slot=COALESCE(:slot,featured_slot),featured_auto=:auto WHERE match_id=:id',slot=data.slot,auto=data.slot is None,id=mid)
     await query(db,'UPDATE bowling_matches SET version=version+1 WHERE id=:id',id=mid)
     await db.commit()
     from app.services.bowling_broadcast import notify
