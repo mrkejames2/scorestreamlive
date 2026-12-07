@@ -19,7 +19,8 @@ def club(user):
 
 def view(row):
     state=row.state
-    return dict(id=str(row.id),version=row.version,**state,scorecards={g:{side:[score(r) for r in cards] for side,cards in game['rolls'].items()} for g,game in state['games'].items()})
+    from app.services.bowling_points import match_points
+    return dict(match_points=match_points(state['games']),id=str(row.id),version=row.version,**state,scorecards={g:{side:[score(r) for r in cards] for side,cards in game['rolls'].items()} for g,game in state['games'].items()})
 @router.post('',status_code=201)
 async def create(data:Create,request:Request,user=Depends(require_current_user),db:AsyncSession=Depends(get_session)):
     require_same_origin_mutation(request); cid=club(user); mid=uuid.uuid4()

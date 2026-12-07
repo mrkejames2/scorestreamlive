@@ -10,19 +10,19 @@ function renderPeterson(game){
  const label=i=>state.visitor_labels==='alpha'?'ABCDE'[i]:String(i+1);
  for(const side of ['home','away']){
   const cards=state.scorecards[game][side], auto=activeSlot(cards), slot=manual[side]??auto,s=cards[slot], card=el('div',null,root);card.className='card';
-  const opponent=state.games[game].opponent;
+  const saved=state.games[game].opponent, opponent=saved.map((o,i)=>state.games[game].rolls.away[i].length?null:o);
   const total=cards.reduce((a,b,i)=>a+(side==='away'&&opponent[i]!==null?opponent[i]:b.total),0);
   el('h3',(side==='home'?state.home:state.away)+' — '+total,card);
   button(card,manual[side]===null?'Auto rotation ✓':'Resume auto rotation',async()=>{manual[side]=null;renderPeterson(game)});
   for(let i=0;i<5;i++){
    const c=cards[i],row=el('div',null,card),who=side==='home'?name(assigned(game,i,c.current_frame??10)):'Bowler '+label(i);
-   button(row,`${slot===i?'▶ ':''}${who} — ${c.total} · ${c.complete?'FINAL':'F'+c.current_frame}`,async()=>{manual[side]=i;renderPeterson(game)});
+   button(row,`${slot===i?'▶ ':''}${who} — ${side==='away'&&opponent[i]!==null?opponent[i]:c.total} · ${side==='away'&&opponent[i]!==null?'MANUAL FINAL':c.complete?'FINAL':'F'+c.current_frame}`,async()=>{manual[side]=i;renderPeterson(game)});
    if(side==='home'){
     const sel=el('select',null,row);options(sel,[['','Choose bowler'],...state.players.map(p=>[p.id,p.name])]);
     button(row,'Assign / substitute',async()=>{if(sel.value){await api('setup/'+mid+'/assignment','POST',{expected_version:state.version,game,slot:i,player_id:sel.value});await load()}},c.complete||!!c.frames.at(-1).balls.length);
    }else{
-    const input=el('input',null,row);input.type='number';input.min=0;input.max=300;input.placeholder='Final override';input.value=opponent[i]??'';
-    button(row,'Save override',async()=>{if(input.value!==''&&(!/^\d+$/.test(input.value)||Number(input.value)>300))throw Error('Enter 0–300');await pChange(game,side,i,'opponent',{pins:input.value===''?null:Number(input.value)})});
+    const input=el('input',null,row);input.type='number';input.min=0;input.max=300;input.placeholder='Manual final (unplayed only)';input.value=saved[i]??'';input.disabled=!!state.games[game].rolls.away[i].length;if(input.disabled&&saved[i]!==null)el('small','Saved manual score ignored: live scoring active',row);
+    button(row,'Save manual final',async()=>{if(input.value!==''&&(!/^\d+$/.test(input.value)||Number(input.value)>300))throw Error('Enter 0–300');await pChange(game,side,i,'opponent',{pins:input.value===''?null:Number(input.value)})},input.disabled);if(saved[i]!==null)button(row,'Clear manual final',()=>pChange(game,side,i,'opponent',{pins:null}));
    }
   }
   el('h3',`Bowler ${label(slot)} · ${s.complete?'Complete':'Frame '+s.current_frame}`,card);

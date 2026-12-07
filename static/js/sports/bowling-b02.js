@@ -248,11 +248,13 @@ $('remove-logo').onclick=()=>run(async()=>{
 
 
 function renderBroadcast(){
- const b=state.broadcast; $('broadcast-show').disabled=false; $('broadcast-status').textContent=b.broadcast_mode!=='hidden'?'Visible: '+b.active_game:'Hidden'; $('featured-mode').value=b.featured_auto?'auto':String(b.featured_slot);
+ const b=state.broadcast; $('match-points').textContent=state.match_points.points.join(' – ')+' match points • '+state.match_points.decided+'/30 decided'; $('broadcast-show').disabled=false; $('broadcast-status').textContent=b.broadcast_mode!=='hidden'?'Visible: '+b.broadcast_mode+' / '+b.active_game:'Hidden'; $('featured-mode').value=b.featured_auto?'auto':String(b.featured_slot);
  $('broadcast-link').href='/bowling/overlay/'+mid;
 }
 async function setBroadcast(mode){await api('broadcast/'+mid,'PATCH',{expected_version:state.version,active_game:mode==='hidden'?state.broadcast.active_game:$('game').value,broadcast_mode:mode});await load()}
 $('broadcast-show').onclick=()=>run(()=>setBroadcast($('game').value.startsWith('peterson')?'peterson_live':'baker_live'));
+$('broadcast-summary').onclick=()=>run(()=>setBroadcast($('game').value.startsWith('peterson')?'peterson_summary':'baker_summary'));
+$('broadcast-final').onclick=()=>run(()=>setBroadcast('match_summary'));
 $('broadcast-hide').onclick=()=>run(()=>setBroadcast('hidden'));
 $('broadcast-copy').onclick=()=>run(async()=>{const url=$('broadcast-link').href;if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(url);$('status').textContent='Browser source URL copied'}else{window.prompt('Copy browser source URL',url)}});
 $('featured-mode').onchange=()=>run(async()=>{const v=$('featured-mode').value;await api('setup/'+mid+'/featured','PATCH',{expected_version:state.version,slot:v==='auto'?null:Number(v)});await load()});
