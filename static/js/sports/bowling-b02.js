@@ -60,7 +60,99 @@ async function load(){state=await api('setup/'+mid);$('control').hidden=false;re
 async function change(side,action,extra={}){await api('matches/'+mid,'PATCH',{expected_version:state.version,game:$('game').value,slot:0,side,action,...extra});await load()}
 function assigned(game,slot,frame){return state.assignments.filter(a=>a.kind===game&&a.slot===slot&&a.effective_frame<=frame).sort((a,b)=>b.effective_frame-a.effective_frame)[0]?.player_id}
 function name(id){return state.players.find(p=>p.id===id)?.name||'Unassigned'}
-function render(){const game=$('game').value;if(game.startsWith('peterson'))return renderPeterson(game);const home=state.scorecards[game].home[0];$('heading').textContent=state.home+' vs '+state.away;$('lineup').replaceChildren();el('h3','Home lineup / substitutions',$('lineup'));for(let i=0;i<5;i++){const row=el('div',`Position ${i+1} — ${name(assigned(game,i,home.current_frame||10))}`, $('lineup'));const sel=el('select',null,row);options(sel,[['','Choose bowler'],...state.players.map(p=>[p.id,p.name])]);button(row,'Assign / substitute',async()=>{if(!sel.value)return;await api('setup/'+mid+'/assignment','POST',{expected_version:state.version,game,slot:i,player_id:sel.value});await load()},home.complete)}$('cards').replaceChildren();for(const side of ['home','away']){const s=state.scorecards[game][side][0],card=el('div',null,$('cards'));card.className='card';el('h3',(side==='home'?state.home:state.away)+' — '+s.total,card);const frames=el('div',null,card);frames.className='frames';let idx=0;for(let f=1;f<=10;f++){const fr=s.frames.find(x=>x.frame===f),cell=el('div',null,frames);cell.className='frame'+(f===s.current_frame?' current':'');el('strong',String(f),cell);const slot=(f-1)%5;el('small',side==='home'?name(assigned(game,slot,f)):(state.visitor_labels==='alpha'?'ABCDE'[slot]:String(slot+1)),cell);el('div',fr?.balls.map((n,i)=>n===10?'X':i===1&&fr.balls[0]+n===10?'/':n===0?'-':String(n)).join(' ')||'—',cell);el('div',fr?.cumulative??'—',cell);if(fr?.balls.length)button(cell,'Edit',()=>editBowlingFrame(game,side,0,fr));}const keys=el('div',null,card);keys.className='keys';for(let n=0;n<=10;n++)button(keys,n===10?'X':String(n),()=>change(side,'roll',{pins:n}),s.complete||n>s.available_pins);button(keys,'/',()=>change(side,'roll',{pins:s.available_pins}),s.complete||s.available_pins===10);button(card,'Undo last roll',()=>change(side,'undo'),!state.games[game].rolls[side][0].length);}}
+// B07-A-HF4: Optional Baker manual final entry
+function renderBakerManualFinal(game,side,card,s){
+
+    const recorded =
+        state.games[game].rolls[side][0].length > 0;
+
+    const saved = s.manual_final;
+
+    const panel = el('div',null,card);
+    panel.className = 'baker-manual-hf4';
+
+    el('strong','Manual final score',panel);
+
+    const input = el('input',null,panel);
+
+    input.type = 'number';
+    input.min = '0';
+    input.max = '300';
+    input.step = '1';
+    input.inputMode = 'numeric';
+    input.placeholder = '0-300';
+    input.value = saved ?? '';
+    input.disabled = recorded;
+
+    input.setAttribute(
+        'aria-label',
+        state[side]+' manual Baker final score'
+    );
+
+    button(panel,'Save Final',async()=>{
+
+        const value = input.value.trim();
+
+        if(!/^\d+$/.test(value)||Number(value)>300){
+            throw Error('Enter a whole number from 0-300');
+        }
+
+        await api('matches/'+mid,'PATCH',{
+            expected_version:state.version,
+            game,
+            side,
+            slot:0,
+            action:'baker_final',
+            pins:Number(value)
+        });
+
+        await load();
+
+        $('status').textContent =
+            'Manual Baker final saved';
+
+    },recorded);
+
+    button(panel,'Clear Manual Final',async()=>{
+
+        if(!confirm(
+            'Clear the manual final for '+state[side]+'?'
+        )) return;
+
+        await api('matches/'+mid,'PATCH',{
+            expected_version:state.version,
+            game,
+            side,
+            slot:0,
+            action:'baker_final',
+            pins:null
+        });
+
+        await load();
+
+        $('status').textContent =
+            'Manual Baker final cleared';
+
+    },saved==null);
+
+    if(recorded){
+        el('small',
+            'Recorded frames exist. Live scoring is active.',
+            panel);
+    }else if(saved!=null){
+        el('small',
+            'FINAL: '+saved+' - clear to resume live scoring.',
+            panel);
+    }else{
+        el('small',
+            'Optional: enter the official final team score.',
+            panel);
+    }
+}
+
+function render(){const game=$('game').value;if(game.startsWith('peterson'))return renderPeterson(game);const home=state.scorecards[game].home[0];$('heading').textContent=state.home+' vs '+state.away;$('lineup').replaceChildren();el('h3','Home lineup / substitutions',$('lineup'));for(let i=0;i<5;i++){const row=el('div',`Position ${i+1} — ${name(assigned(game,i,home.current_frame||10))}`, $('lineup'));const sel=el('select',null,row);options(sel,[['','Choose bowler'],...state.players.map(p=>[p.id,p.name])]);button(row,'Assign / substitute',async()=>{if(!sel.value)return;await api('setup/'+mid+'/assignment','POST',{expected_version:state.version,game,slot:i,player_id:sel.value});await load()},home.complete)}$('cards').replaceChildren();for(const side of ['home','away']){const s=state.scorecards[game][side][0],card=el('div',null,$('cards'));card.className='card';el('h3',(side==='home'?state.home:state.away)+' — '+s.total,card);
+renderBakerManualFinal(game,side,card,s);
+const frames=el('div',null,card);frames.className='frames';let idx=0;for(let f=1;f<=10;f++){const fr=s.frames.find(x=>x.frame===f),cell=el('div',null,frames);cell.className='frame'+(f===s.current_frame?' current':'');el('strong',String(f),cell);const slot=(f-1)%5;el('small',side==='home'?name(assigned(game,slot,f)):(state.visitor_labels==='alpha'?'ABCDE'[slot]:String(slot+1)),cell);el('div',fr?.balls.map((n,i)=>n===10?'X':i===1&&fr.balls[0]+n===10?'/':n===0?'-':String(n)).join(' ')||'—',cell);el('div',fr?.cumulative??'—',cell);if(fr?.balls.length)button(cell,'Edit',()=>editBowlingFrame(game,side,0,fr));}const keys=el('div',null,card);keys.className='keys';for(let n=0;n<=10;n++)button(keys,n===10?'X':String(n),()=>change(side,'roll',{pins:n}),s.complete||n>s.available_pins);button(keys,'/',()=>change(side,'roll',{pins:s.available_pins}),s.complete||s.available_pins===10);button(card,'Undo last roll',()=>change(side,'undo'),!state.games[game].rolls[side][0].length);}}
 
 // B02-HF1: Branding editor
 
@@ -248,14 +340,58 @@ $('remove-logo').onclick=()=>run(async()=>{
 
 
 function renderBroadcast(){
+ const prefs = state.broadcast;
+
+ $('scoreboard-position').value =
+     prefs.scoreboard_position || 'left';
+
+ $('scoreboard-size').value =
+     prefs.scoreboard_size || 'compact';
+
  const b=state.broadcast; $('match-points').textContent=state.match_points.points.join(' – ')+' match points • '+state.match_points.decided+'/30 decided'; $('broadcast-show').disabled=false; $('broadcast-status').textContent=b.broadcast_mode!=='hidden'?'Visible: '+b.broadcast_mode+' / '+b.active_game:'Hidden'; $('featured-mode').value=b.featured_auto?'auto':String(b.featured_slot);
- $('broadcast-link').href='/bowling/overlay/'+mid;
+ $('broadcast-link').dataset.url=new URL('/bowling/overlay/'+mid,location.origin).href;
 }
 async function setBroadcast(mode){await api('broadcast/'+mid,'PATCH',{expected_version:state.version,active_game:mode==='hidden'?state.broadcast.active_game:$('game').value,broadcast_mode:mode});await load()}
 $('broadcast-show').onclick=()=>run(()=>setBroadcast($('game').value.startsWith('peterson')?'peterson_live':'baker_live'));
 $('broadcast-summary').onclick=()=>run(()=>setBroadcast($('game').value.startsWith('peterson')?'peterson_summary':'baker_summary'));
 $('broadcast-final').onclick=()=>run(()=>setBroadcast('match_summary'));
 $('broadcast-hide').onclick=()=>run(()=>setBroadcast('hidden'));
-$('broadcast-copy').onclick=()=>run(async()=>{const url=$('broadcast-link').href;if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(url);$('status').textContent='Browser source URL copied'}else{window.prompt('Copy browser source URL',url)}});
+$('broadcast-copy').onclick=()=>run(async()=>{const url=$('broadcast-link').dataset.url;if(!url)throw Error('Open a match first');if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(url);$('status').textContent='Browser source URL copied'}else{window.prompt('Copy browser source URL',url)}});
 $('featured-mode').onchange=()=>run(async()=>{const v=$('featured-mode').value;await api('setup/'+mid+'/featured','PATCH',{expected_version:state.version,slot:v==='auto'?null:Number(v)});await load()});
 run(dashboard);
+
+
+// B07-A-HF1: Persistent overlay layout controls
+
+$('save-overlay-preferences').onclick = () =>
+    run(async () => {
+
+        if (!mid || !state) return;
+
+        await api(
+            'broadcast/' + mid + '/preferences',
+            'PATCH',
+            {
+                expected_version: state.version,
+                scoreboard_position:
+                    $('scoreboard-position').value,
+                scoreboard_size:
+                    $('scoreboard-size').value
+            }
+        );
+
+        await load();
+
+        $('status').textContent =
+            'Peterson scoreboard layout saved';
+    });
+
+
+// B07-A-HF2: Open overlay button
+$('broadcast-link').onclick = () => {
+    const url = $('broadcast-link').dataset.url;
+
+    if (url) {
+        window.open(url, '_blank', 'noopener');
+    }
+};

@@ -1,4 +1,6 @@
 from app.services.bowling_scoring_service import score
+from app.services.bowling_baker_final import manual_final
+from app.services.bowling_peterson_final import peterson_card
 
 def effective(card, override):
     if override is not None and not any(f['balls'] for f in card['frames']):
@@ -12,8 +14,24 @@ def match_points(games):
         categories.append(dict(key=key,home=a,away=b,available=p,complete=ready,points=points))
     for kind in ('baker1','baker2','peterson1','peterson2'):
         g=games[kind]; baker=kind.startswith('baker')
-        h=[effective(score(r),None) for r in g['rolls']['home']]
-        a=[effective(score(r),None if baker else g['opponent'][i]) for i,r in enumerate(g['rolls']['away'])]
+        if baker:
+            h=[effective(
+                score(g['rolls']['home'][0]),
+                manual_final(g,'home')
+            )]
+            a=[effective(
+                score(g['rolls']['away'][0]),
+                manual_final(g,'away')
+            )]
+        else:
+            h=[
+                effective(peterson_card(g,'home',i),None)
+                for i in range(5)
+            ]
+            a=[
+                effective(peterson_card(g,'away',i),None)
+                for i in range(5)
+            ]
         rows=[dict(home=x[0],away=y[0],complete=x[1] and y[1],home_complete=x[1],away_complete=y[1]) for x,y in zip(h,a)]
         start=len(categories)
         if not baker:

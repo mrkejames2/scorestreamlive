@@ -98,7 +98,17 @@ async def assign(mid:uuid.UUID,data:Assignment,request:Request,user=Depends(requ
     from app.services.bowling_scoring_service import score
     baker=data.game.startswith('baker')
     cards=row.state['games'][data.game]['rolls']['home']
-    s=score(cards[0 if baker else data.slot]); frame=s['current_frame']
+    from app.services.bowling_baker_final import baker_card
+    from app.services.bowling_peterson_final import peterson_card
+
+    game = row.state['games'][data.game]
+
+    s = (
+        baker_card(game,'home') if baker
+        else peterson_card(game,'home',data.slot)
+    )
+
+    frame=s['current_frame']
     if frame is None: raise HTTPException(422,'Game complete')
     if baker:
         if s['frames'][-1]['balls']: frame+=1
