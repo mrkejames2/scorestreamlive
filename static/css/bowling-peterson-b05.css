@@ -63,3 +63,113 @@
     right: 3%;
     left: auto;
 }
+
+
+/* B08-B: Compact head-to-head Peterson lower-third */
+
+#board.peterson {
+    bottom: 3%;
+    padding: .35vw;
+    border-radius: .35vw;
+}
+
+#board.peterson #game-title {
+    font-size: .95vw;
+    line-height: 1.1;
+    margin-bottom: .18vw;
+}
+
+#board.peterson .score-row {
+    grid-template-columns:
+        2.8fr repeat(9,1fr) 1.35fr 1.15fr;
+    gap: .12vw;
+    margin-top: .12vw;
+}
+
+#board.peterson .labels {
+    font-size: .75vw;
+    line-height: 1;
+}
+
+#board.peterson .cell,
+#board.peterson .team,
+#board.peterson .total {
+    padding: .10vw .18vw;
+}
+
+#board.peterson .marks {
+    font-size: 1.05vw;
+    line-height: 1.05;
+    min-height: 1.1vw;
+    white-space: nowrap;
+}
+
+#board.peterson .cumulative {
+    font-size: .9vw;
+    line-height: 1.05;
+    min-height: .95vw;
+    font-variant-numeric: tabular-nums;
+}
+
+#board.peterson .team {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: .06vw;
+    padding-left: .35vw;
+    border-left-width: .25vw;
+    overflow: hidden;
+}
+
+#board.peterson .b08-bowler-name {
+    font-size: 1.02vw;
+    line-height: 1.1;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#board.peterson .b08-school-name {
+    font-size: .65vw;
+    line-height: 1;
+    font-weight: normal;
+    color: #cbd5e1;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#board.peterson .b08-away .team {
+    border-left-color: #94a3b8;
+}
+
+#board.peterson .total {
+    font-size: 1.55vw;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+}
+
+#board.peterson .p-ticker {
+    font-size: .82vw;
+    line-height: 1.1;
+    margin-top: .18vw;
+}
+
+#board.peterson .b08-manual-final {
+    grid-column: span 10;
+    font-size: .95vw;
+    font-weight: bold;
+    align-items: center;
+    justify-content: center;
+}
+
+#board.peterson .b08-substitute {
+    font-size: .55vw;
+    line-height: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
