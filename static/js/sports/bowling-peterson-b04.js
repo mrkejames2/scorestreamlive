@@ -103,7 +103,7 @@ function renderHomePetersonFinal(game,slot,row,c){
 
 function renderPeterson(game){
  if(rotationKey!==mid+game){rotationKey=mid+game;manual={home:null,away:null}}
- $('heading').textContent=state.home+' vs '+state.away;$('lineup').replaceChildren();const root=$('cards');root.replaceChildren();
+ $('heading').textContent=state.home+' vs '+state.away;const startingEditable=renderB08Lineup(game);const root=$('cards');root.replaceChildren();
  const label=i=>state.visitor_labels==='alpha'?'ABCDE'[i]:String(i+1);
  for(const side of ['home','away']){
   const cards=state.scorecards[game][side], auto=activeSlot(cards), slot=manual[side]??auto,s=cards[slot], card=el('div',null,root);card.className='card';
@@ -129,8 +129,8 @@ function renderPeterson(game){
 
    if(side==='home'){
     renderHomePetersonFinal(game,i,row,c);
-    const sel=el('select',null,row);options(sel,[['','Choose bowler'],...state.players.map(p=>[p.id,p.name])]);
-    button(row,'Assign / substitute',async()=>{if(sel.value){await api('setup/'+mid+'/assignment','POST',{expected_version:state.version,game,slot:i,player_id:sel.value});await load()}},c.complete||!!c.frames.at(-1).balls.length);
+    if(!startingEditable){const sel=el('select',null,row);options(sel,[['','Choose bowler'],...state.players.map(p=>[p.id,p.name])]);
+    button(row,'Assign / substitute',async()=>{if(sel.value){await api('setup/'+mid+'/assignment','POST',{expected_version:state.version,game,slot:i,player_id:sel.value});await load()}},c.complete||!!c.frames.at(-1).balls.length);}
    }else{
     const input=el('input',null,row);input.type='number';input.min=0;input.max=300;input.placeholder='Manual final (unplayed only)';input.value=saved[i]??'';input.disabled=!!state.games[game].rolls.away[i].length;if(input.disabled&&saved[i]!==null)el('small','Saved manual score ignored: live scoring active',row);
     button(row,'Save manual final',async()=>{if(input.value!==''&&(!/^\d+$/.test(input.value)||Number(input.value)>300))throw Error('Enter 0–300');await pChange(game,side,i,'opponent',{pins:input.value===''?null:Number(input.value)})},input.disabled);if(saved[i]!==null)button(row,'Clear manual final',()=>pChange(game,side,i,'opponent',{pins:null}));
