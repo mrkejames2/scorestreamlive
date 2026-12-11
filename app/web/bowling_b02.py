@@ -79,7 +79,6 @@ async def setup(data:Match,request:Request,user=Depends(require_current_user),db
     await query(db,'UPDATE bowling_matches SET team_id=:tid,visitor_labels=:labels WHERE id=:id',tid=data.team_id,labels=data.visitor_labels,id=mid)
     for p in (await query(db,'SELECT * FROM bowling_players WHERE team_id=:tid AND active',tid=data.team_id)).mappings().all():
         pid=uuid.uuid4(); await query(db,'INSERT INTO bowling_match_players VALUES (:id,:mid,:name)',id=pid,mid=mid,name=p['name'])
-        if p['default_slot'] is not None: await query(db,"INSERT INTO bowling_assignments SELECT id,:slot,1,:pid FROM bowling_games WHERE match_id=:mid ",slot=p['default_slot'],pid=pid,mid=mid)
     await db.commit(); return {'id':mid}
 @router.get('/api/bowling/setup/{mid}')
 async def details(mid:uuid.UUID,user=Depends(require_current_user),db=Depends(get_session)):
@@ -134,6 +133,136 @@ async def assign(mid:uuid.UUID,data:Assignment,request:Request,user=Depends(requ
     from app.services.bowling_broadcast import notify
     await notify(mid)
     return {'ok':True}
+
+
+
+# B08-A: Independent starting lineups
+
+class StartingLineup(BaseModel):
+    expected_version: int = Field(ge=1)
+    game: Literal['baker1','baker2','peterson1','peterson2']
+    players: list[uuid.UUID | None] = Field(
+        min_length=5, max_length=5
+    )
+
+
+def starting_lineup_locked(game):
+    return (
+        any(
+            rolls
+            for cards in game['rolls'].values()
+            for rolls in cards
+        )
+        or any(
+            value is not None
+            for value in game.get('opponent', [])
+        )
+        or any(
+            value is not None
+            for value in game.get('home_finals', [])
+        )
+    )
+
+
+@router.put('/api/bowling/setup/{mid}/lineup')
+async def save_starting_lineup(
+    mid: uuid.UUID,
+    data: StartingLineup,
+    request: Request,
+    user=Depends(require_current_user),
+    db=Depends(get_session),
+):
+    require_same_origin_mutation(request)
+    row = await load(db, user, mid, True)
+
+    if row.version != data.expected_version:
+        raise HTTPException(409, 'Refresh and retry')
+
+    game = row.state['games'][data.game]
+
+    if starting_lineup_locked(game):
+        raise HTTPException(
+            422,
+            'Scoring has started. Use substitutions instead.'
+        )
+
+    selected = [
+        pid for pid in data.players if pid is not None
+    ]
+
+    if len(selected) != len(set(selected)):
+        raise HTTPException(
+            422, 'A bowler cannot occupy multiple positions'
+        )
+
+    allowed = set((
+        await query(
+            db,
+            'SELECT id FROM bowling_match_players '
+            'WHERE match_id=:mid',
+            mid=mid
+        )
+    ).scalars().all())
+
+    if not set(selected).issubset(allowed):
+        raise HTTPException(404, 'Player not in match')
+
+    gid = (
+        await query(
+            db,
+            'SELECT id FROM bowling_games '
+            'WHERE match_id=:mid AND kind=:kind',
+            mid=mid,
+            kind=data.game
+        )
+    ).scalar_one()
+
+    history = (
+        await query(
+            db,
+            'SELECT COUNT(*) FROM bowling_assignments '
+            'WHERE game_id=:id AND effective_frame>1',
+            id=gid
+        )
+    ).scalar_one()
+
+    if history:
+        raise HTTPException(
+            422, 'Substitution history must be preserved'
+        )
+
+    await query(
+        db,
+        'DELETE FROM bowling_assignments '
+        'WHERE game_id=:id AND effective_frame=1',
+        id=gid
+    )
+
+    for slot, pid in enumerate(data.players):
+        if pid is not None:
+            await query(
+                db,
+                'INSERT INTO bowling_assignments '
+                '(game_id,slot,effective_frame,player_id) '
+                'VALUES (:id,:slot,1,:pid)',
+                id=gid,
+                slot=slot,
+                pid=pid
+            )
+
+    await query(
+        db,
+        'UPDATE bowling_matches SET version=version+1 '
+        'WHERE id=:id',
+        id=mid
+    )
+
+    await db.commit()
+
+    from app.services.bowling_broadcast import notify
+    await notify(mid)
+
+    return {'ok': True}
 
 
 class Featured(BaseModel):

@@ -150,9 +150,199 @@ function renderBakerManualFinal(game,side,card,s){
     }
 }
 
-function render(){const game=$('game').value;if(game.startsWith('peterson'))return renderPeterson(game);const home=state.scorecards[game].home[0];$('heading').textContent=state.home+' vs '+state.away;$('lineup').replaceChildren();el('h3','Home lineup / substitutions',$('lineup'));for(let i=0;i<5;i++){const row=el('div',`Position ${i+1} — ${name(assigned(game,i,home.current_frame||10))}`, $('lineup'));const sel=el('select',null,row);options(sel,[['','Choose bowler'],...state.players.map(p=>[p.id,p.name])]);button(row,'Assign / substitute',async()=>{if(!sel.value)return;await api('setup/'+mid+'/assignment','POST',{expected_version:state.version,game,slot:i,player_id:sel.value});await load()},home.complete)}$('cards').replaceChildren();for(const side of ['home','away']){const s=state.scorecards[game][side][0],card=el('div',null,$('cards'));card.className='card';el('h3',(side==='home'?state.home:state.away)+' — '+s.total,card);
+
+// B08-A: Atomic five-position lineup editor
+
+const b08Games = [
+    'baker1', 'baker2', 'peterson1', 'peterson2'
+];
+
+const b08Labels = {
+    baker1: 'Baker 1',
+    baker2: 'Baker 2',
+    peterson1: 'Peterson 1',
+    peterson2: 'Peterson 2'
+};
+
+function b08StartingLineup(game){
+    return Array.from(
+        {length:5},
+        (_,i)=>assigned(game,i,1)||''
+    );
+}
+
+function b08LineupLocked(game){
+    const g=state.games[game];
+
+    return Object.values(g.rolls)
+        .some(cards=>cards.some(r=>r.length))
+        || (g.opponent||[]).some(v=>v!=null)
+        || (g.home_finals||[]).some(v=>v!=null)
+        || state.assignments.some(
+            a=>a.kind===game&&a.effective_frame>1
+        );
+}
+
+function renderB08Lineup(game){
+    const root=$('lineup');
+    root.replaceChildren();
+
+    const panel=el('div',null,root);
+    panel.className='b08-lineup';
+
+    el('h3','Game lineups',panel);
+
+    const readiness=el('div',null,panel);
+    readiness.className='b08-readiness';
+
+    for(const g of b08Games){
+        const count=b08StartingLineup(g)
+            .filter(Boolean).length;
+
+        const status=el(
+            'span',
+            b08Labels[g]+' · '+count+'/5',
+            readiness
+        );
+
+        status.dataset.ready=String(count===5);
+        status.dataset.selected=String(g===game);
+    }
+
+    el('h3',b08Labels[game]+' starting lineup',panel);
+
+    if(b08LineupLocked(game)){
+        el('p',
+            'Scoring or substitution history exists. '+
+            'Use the existing substitution controls.',
+            panel
+        );
+        return false;
+    }
+
+    const original=b08StartingLineup(game);
+    let draft=[...original];
+    const version=state.version;
+    const matchId=mid;
+    const rows=el('div',null,panel);
+    const selects=[];
+
+    for(let i=0;i<5;i++){
+        const row=el('label',null,rows);
+        row.className='b08-position';
+
+        const title=game.startsWith('baker')
+            ? 'Position '+(i+1)+' · Frames '+
+                (i+1)+' & '+(i+6)
+            : 'Position '+(i+1);
+
+        el('span',title,row);
+
+        const sel=el('select',null,row);
+
+        options(sel,[
+            ['','Unassigned'],
+            ...state.players.map(p=>[p.id,p.name])
+        ]);
+
+        sel.value=draft[i];
+        selects.push(sel);
+
+        sel.onchange=()=>{
+            const previous=draft[i];
+            const selected=sel.value;
+
+            const other=selected
+                ? draft.findIndex(
+                    (v,j)=>j!==i&&v===selected
+                )
+                : -1;
+
+            if(other>=0){
+                draft[other]=previous;
+            }
+
+            draft[i]=selected;
+            paint();
+        };
+    }
+
+    const message=el('p','',panel);
+    const actions=el('div',null,panel);
+    actions.className='b08-lineup-actions';
+
+    const save=button(actions,'Save lineup',async()=>{
+        if(mid!==matchId||$('game').value!==game){
+            throw Error('Game changed. Reopen lineup.');
+        }
+
+        await api(
+            'setup/'+matchId+'/lineup',
+            'PUT',
+            {
+                expected_version:version,
+                game,
+                players:draft.map(v=>v||null)
+            }
+        );
+
+        await load();
+
+        $('status').textContent=
+            b08Labels[game]+' lineup saved';
+    });
+
+    const previousIndex=b08Games.indexOf(game)-1;
+
+    button(actions,'Copy previous lineup',async()=>{
+        if(previousIndex<0)return;
+
+        draft=b08StartingLineup(
+            b08Games[previousIndex]
+        );
+
+        paint();
+    },previousIndex<0);
+
+    button(actions,'Clear lineup',async()=>{
+        if(!confirm(
+            'Clear the draft lineup for '+b08Labels[game]+'?'
+        ))return;
+
+        draft=Array(5).fill('');
+        paint();
+    });
+
+    button(actions,'Reset unsaved changes',async()=>{
+        draft=[...original];
+        paint();
+    });
+
+    function paint(){
+        selects.forEach(
+            (sel,i)=>sel.value=draft[i]
+        );
+
+        const count=draft.filter(Boolean).length;
+        const dirty=draft.some(
+            (v,i)=>v!==original[i]
+        );
+
+        message.textContent=
+            count+'/5 assigned'+
+            (dirty?' · Unsaved changes':' · Saved');
+
+        save.disabled=!dirty;
+    }
+
+    paint();
+    return true;
+}
+
+
+function render(){const game=$('game').value;if(game.startsWith('peterson'))return renderPeterson(game);const home=state.scorecards[game].home[0];$('heading').textContent=state.home+' vs '+state.away;if(!renderB08Lineup(game)){el('h3','Home lineup / substitutions',$('lineup'));for(let i=0;i<5;i++){const row=el('div',`Position ${i+1} — ${name(assigned(game,i,home.current_frame||10))}`, $('lineup'));const sel=el('select',null,row);options(sel,[['','Choose bowler'],...state.players.map(p=>[p.id,p.name])]);button(row,'Assign / substitute',async()=>{if(!sel.value)return;await api('setup/'+mid+'/assignment','POST',{expected_version:state.version,game,slot:i,player_id:sel.value});await load()},home.complete)}}$('cards').replaceChildren();for(const side of ['home','away']){const s=state.scorecards[game][side][0],card=el('div',null,$('cards'));card.className='card';el('h3',(side==='home'?state.home:state.away)+' — '+s.total,card);
 renderBakerManualFinal(game,side,card,s);
-const frames=el('div',null,card);frames.className='frames';let idx=0;for(let f=1;f<=10;f++){const fr=s.frames.find(x=>x.frame===f),cell=el('div',null,frames);cell.className='frame'+(f===s.current_frame?' current':'');el('strong',String(f),cell);const slot=(f-1)%5;el('small',side==='home'?name(assigned(game,slot,f)):(state.visitor_labels==='alpha'?'ABCDE'[slot]:String(slot+1)),cell);el('div',fr?.balls.map((n,i)=>n===10?'X':i===1&&fr.balls[0]+n===10?'/':n===0?'-':String(n)).join(' ')||'—',cell);el('div',fr?.cumulative??'—',cell);if(fr?.balls.length)button(cell,'Edit',()=>editBowlingFrame(game,side,0,fr));}const keys=el('div',null,card);keys.className='keys';for(let n=0;n<=10;n++)button(keys,n===10?'X':String(n),()=>change(side,'roll',{pins:n}),s.complete||n>s.available_pins);button(keys,'/',()=>change(side,'roll',{pins:s.available_pins}),s.complete||s.available_pins===10);button(card,'Undo last roll',()=>change(side,'undo'),!state.games[game].rolls[side][0].length);}}
+const frames=el('div',null,card);frames.className='frames';let idx=0;for(let f=1;f<=10;f++){const fr=s.frames.find(x=>x.frame===f),cell=el('div',null,frames);cell.className='frame'+(f===s.current_frame?' current':'');el('strong',String(f),cell);const slot=(f-1)%5;el('small',side==='home'?name(assigned(game,slot,f)):(state.visitor_labels==='alpha'?'ABCDE'[slot]:String(slot+1)),cell);el('div',fr?.balls.map((n,i)=>n===10?'X':i===1&&fr.balls[0]+n===10?'/':n===0?'-':String(n)).join(' ')||'—',cell);el('div',fr?.cumulative??'—',cell);if(fr?.balls.length)button(cell,'Edit',()=>editBowlingFrame(game,side,0,fr));}const keys=el('div',null,card);keys.className='keys';for(let n=0;n<=10;n++)button(keys,n===10?'X':String(n),()=>change(side,'roll',{pins:n}),s.complete||(side==='home'&&!assigned(game,((s.current_frame??10)-1)%5,s.current_frame??10))||n>s.available_pins);button(keys,'/',()=>change(side,'roll',{pins:s.available_pins}),s.complete||(side==='home'&&!assigned(game,((s.current_frame??10)-1)%5,s.current_frame??10))||s.available_pins===10);button(card,'Undo last roll',()=>change(side,'undo'),!state.games[game].rolls[side][0].length);}}
 
 // B02-HF1: Branding editor
 
