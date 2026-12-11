@@ -1,0 +1,22 @@
+.t10-nav,.t10-pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}.t10-pad{grid-template-columns:repeat(4,minmax(0,1fr))}.t10-pad button,.t10-nav button{min-height:48px}.t10-frames{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.t10-frames>div{border:1px solid #94a3b8;border-radius:5px;display:flex;flex-direction:column;align-items:center;min-height:70px}.t10-frames button{font-size:12px;padding:4px}.t10-frames strong,.t10-frames span{min-height:18px}#tournament-controls label{display:block;margin:6px 0}#tournament-controls table{width:100%;font-size:14px}#tournament-controls td{padding:5px}#tournament-controls select{max-width:100%}
+
+
+/* B10-C-HF3 */
+.t10-side-switch {
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:6px;
+    margin:8px 0;
+}
+.t10-side-switch button {
+    min-height:52px;
+    font-weight:bold;
+}
+.t10-side-switch button:disabled {
+    background:#166534;
+    color:white;
+    opacity:1;
+}
+#tournament-controls table {
+    overflow-wrap:anywhere;
+}
