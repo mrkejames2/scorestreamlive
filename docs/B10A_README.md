@@ -1,0 +1,4 @@
+# B10-A — Baker tournament foundation
+Baseline ec8eee1. Standard MHSAA matches remain default. Separate club-scoped tournament routes and six tables. Baker's Dozen preset creates 13 games, snapshots 5–7 active players, and stores bonus values 20/10 and cut 12. No opponent scoring, scoring controls, broadcast or elimination workflow yet. Short-handed teams are not supported in this slice. Future presets require implementation; configuration columns allow expansion. Downgrade deliberately blocked to preserve data.
+
+Extract at repository root on clean dev/bowling, run `python3 scripts/apply_b10a.py`, rebuild and verify migration 20261212_0050. Run `bash scripts/validate_b10a.sh`. Manually create a test tournament, verify 13 games and roster, refresh/resume, and verify standard matches still work. Dedicated authenticated cross-club and persistence tests remain required. Do not deploy until later slices and release validation are accepted.
